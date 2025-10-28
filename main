@@ -1,0 +1,130 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+
+local swayEnabled = false
+local amplitude = 0.1    
+local speed = 3.3          
+
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "CameraSwayMenu"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 160, 0, 60)
+frame.Position = UDim2.new(0.5, -80, 0.85, 0)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+frame.BackgroundTransparency = 0.3
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 8)
+corner.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 20)
+title.BackgroundTransparency = 1
+title.Text = "Camera Sway"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Parent = frame
+
+local toggle = Instance.new("TextButton")
+toggle.Size = UDim2.new(1, -20, 0, 30)
+toggle.Position = UDim2.new(0, 10, 0, 25)
+toggle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+toggle.Text = "Sway: OFF"
+toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggle.Font = Enum.Font.Gotham
+toggle.TextSize = 16
+toggle.Parent = frame
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(0, 6)
+toggleCorner.Parent = toggle
+
+
+local dragging, dragInput, dragStart, startPos
+
+local function updateDrag(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale, startPos.X.Offset + delta.X,
+		startPos.Y.Scale, startPos.Y.Offset + delta.Y
+	)
+end
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or
+		input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or
+		input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		updateDrag(input)
+	end
+end)
+
+--// Sway Logic
+local connection
+
+local function isShiftLocked()
+	return UIS.MouseBehavior == Enum.MouseBehavior.LockCenter
+end
+
+local function startSway()
+	if connection then connection:Disconnect() end
+
+	connection = RunService.RenderStepped:Connect(function()
+		if not isShiftLocked() then return end
+		local t = tick() * speed
+		local offset = math.sin(t) * amplitude
+		local baseCFrame = camera.CFrame
+		camera.CFrame = baseCFrame * CFrame.Angles(0, math.rad(offset), 0)
+	end)
+end
+
+local function stopSway()
+	if connection then
+		connection:Disconnect()
+		connection = nil
+	end
+end
+
+toggle.MouseButton1Click:Connect(function()
+	swayEnabled = not swayEnabled
+	if swayEnabled then
+		toggle.Text = "Sway: ON"
+		toggle.BackgroundColor3 = Color3.fromRGB(0, 170, 85)
+		startSway()
+	else
+		toggle.Text = "Sway: OFF"
+		toggle.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+		stopSway()
+	end
+end)
